@@ -1,142 +1,87 @@
-# Real-Time IoT Fleet Analytics on Azure
 
-## Project Overview
-
-An end-to-end **real-time analytics platform** that ingests vehicle telemetry data from a simulated IoT fleet, processes it through hot and cold paths, and delivers real-time alerts and historical insights.
-
-This project demonstrates the **Lambda Architecture** pattern on Azure — combining real-time stream processing with batch analytics for comprehensive fleet management.
-
-## Architecture
-
+# IoT Real-Time Analytics Platform on Azure
+ 
+> Real-time telemetry ingestion pipeline — streaming millions of sensor events through Azure Event Hubs into Spark Structured Streaming, with live windowed aggregations written to Delta Lake.
+ 
+[![Spark Streaming](https://img.shields.io/badge/Spark%20Streaming-E25A1C?style=flat&logo=apache-spark&logoColor=white)](https://spark.apache.org/streaming/)
+[![Event Hubs](https://img.shields.io/badge/Azure%20Event%20Hubs-0078D4?style=flat&logo=microsoft-azure&logoColor=white)](https://azure.microsoft.com/en-us/products/event-hubs)
+[![Delta Lake](https://img.shields.io/badge/Delta%20Lake-00ADD8?style=flat&logo=databricks&logoColor=white)](https://delta.io)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+ 
+---
+ 
+## 🏗️ Architecture
+ 
+```mermaid
+flowchart TD
+    A[IoT Devices / Sensors\nDevice Simulator] --> B[Azure Event Hubs\nKafka-compatible · 8 partitions]
+    B --> C[Databricks\nSpark Structured Streaming\n30s micro-batch trigger]
+    C --> D{Parse & Validate\nSchema enforcement\nNull filtering}
+    D --> E[ADLS Gen2\nDelta Lake\nRaw stream archive]
+    D --> F[Windowed Aggregations\n5-min · 1-hour tumbling windows\nDevice KPIs: avg temp · error rate]
+    F --> G[Azure SQL\nLive Aggregates\nDashboard-ready]
+    G --> H[FastAPI\nAlert Service\nThreshold breach notifications]
 ```
-┌─────────────────┐     ┌──────────────┐     ┌─────────────────┐     ┌───────────────┐
-│  IoT Simulator   │────▶│  Event Hubs   │────▶│ Stream Analytics │────▶│   Cosmos DB   │
-│ (Python Script)  │     │  (Ingestion)  │     │   (Hot Path)     │     │ (Real-Time DB) │
-└─────────────────┘     └──────┬───────┘     └────────┬────────┘     └───────────────┘
-                               │                      │
-                               │                      ▼
-                               │              ┌───────────────┐
-                               │              │Azure Functions │
-                               │              │  (Alerts)      │
-                               │              └───────────────┘
-                               ▼
-                        ┌──────────────┐     ┌─────────────────┐     ┌───────────────┐
-                        │  ADLS Gen2    │────▶│   Databricks    │────▶│  Power BI /    │
-                        │ (Cold Path)   │     │(Batch Analytics) │     │  Dashboard     │
-                        └──────────────┘     └─────────────────┘     └───────────────┘
+ 
+---
+ 
+## 📂 Folder Structure
+ 
 ```
-
-## Azure Services Used
-
-| Service                    | Purpose                                    | Estimated Cost            |
-| -------------------------- | ------------------------------------------ | ------------------------- |
-| **Azure Event Hubs**       | Real-time event ingestion (Basic tier)     | ~$11/month                |
-| **Azure Stream Analytics** | Hot path: windowed aggregations, alerts    | ~$3/day (stop when idle)  |
-| **Azure Cosmos DB**        | Real-time vehicle state store (Serverless) | <$1/month for learning    |
-| **Azure Functions**        | Serverless alert processing                | Free tier (1M executions) |
-| **Azure Data Lake Gen2**   | Cold path: historical data storage         | <$1/month                 |
-| **Azure Databricks**       | Batch analytics on historical data         | ~$3/day (auto-terminate)  |
-| **Azure Key Vault**        | Secrets management                         | Free tier                 |
-| **Azure Monitor**          | Logging and alerting                       | Free tier                 |
-
-**💰 Total Cost: ~$5-10/day when actively running, <$1/day when paused**
-
-## Key Skills Demonstrated
-
-### Real-Time Processing (Hot Path)
-
-- Event Hubs partitioning and consumer groups
-- Stream Analytics SQL: tumbling, hopping, and sliding windows
-- Real-time anomaly detection (speeding, geofence violations)
-- Exactly-once processing semantics
-- Late data handling with watermarks
-
-### Event-Driven Architecture
-
-- Azure Functions triggered by Stream Analytics
-- Cosmos DB change feed for reactive patterns
-- Event Hub capture for automatic cold path storage
-
-### NoSQL Data Modeling
-
-- Cosmos DB partition key design for high throughput
-- Point reads vs. cross-partition queries
-- TTL (Time-to-Live) for automatic data expiration
-
-### Batch Analytics (Cold Path)
-
-- Historical fleet analysis with PySpark
-- Route optimization insights
-- Driver behavior scoring
-- Anomaly pattern detection over time
-
-### Lambda Architecture
-
-- Hot path: sub-second latency for alerts
-- Cold path: comprehensive historical analysis
-- Serving layer: Cosmos DB for real-time + SQL for historical
-
-## Data Model
-
-### Telemetry Event Schema
-
-```json
-{
-  "vehicleId": "VH-001",
-  "timestamp": "2025-03-12T10:30:00Z",
-  "latitude": 40.7128,
-  "longitude": -74.006,
-  "speed_kmh": 85,
-  "fuel_level_pct": 62.5,
-  "engine_temp_c": 90,
-  "tire_pressure_psi": 32,
-  "odometer_km": 125430,
-  "driver_id": "DRV-042",
-  "route_id": "RT-NYC-BOS-01",
-  "event_type": "telemetry"
-}
+iot-realtime-analytics-azure/
+├── streaming/
+│   ├── event_hub_consumer.py       # Spark Structured Streaming reader
+│   ├── device_event_parser.py      # Schema enforcement + parsing
+│   └── aggregations.py             # Windowed aggregations (5min, 1hr)
+├── simulator/
+│   └── iot_device_simulator.py     # Generates mock IoT events
+├── notebooks/
+│   └── streaming_pipeline.py       # Databricks notebook: end-to-end
+├── serving/
+│   └── alert_api.py                # FastAPI threshold alert endpoint
+├── data/
+│   └── sample_events.json          # Sample IoT event payloads
+├── tests/
+│   └── test_parser.py
+├── requirements.txt
+└── README.md
 ```
-
-## Interview Topics Covered
-
-| Topic                                              | Where Demonstrated           |
-| -------------------------------------------------- | ---------------------------- |
-| Stream processing vs. batch processing             | Hot path vs. Cold path       |
-| Windowed aggregations (tumbling, hopping, sliding) | Stream Analytics queries     |
-| Late arriving data                                 | Watermark configuration      |
-| Exactly-once vs. at-least-once delivery            | Event Hubs + checkpointing   |
-| Cosmos DB partition key design                     | Container configuration      |
-| Lambda vs. Kappa architecture                      | Overall architecture         |
-| Event-driven serverless                            | Azure Functions + triggers   |
-| Real-time dashboards                               | Power BI streaming dataset   |
-| Cost optimization                                  | Auto-pause, serverless tiers |
-
-## Quick Start
-
-```bash
-# 1. Configure variables
-cp setup/variables.sh.template setup/variables.sh
-vim setup/variables.sh
-
-# 2. Provision Azure resources
-bash setup/provision_resources.sh
-
-# 3. Follow the implementation guide
-# Start with implementation_guide/00_creation_order.md
-
-# 4. Clean up when done
-bash setup/teardown_resources.sh
-```
-
-## Implementation Guide
-
-Follow the guides in order:
-
-1. [Environment Setup](implementation_guide/01_environment_setup.md)
-2. [Event Hubs Setup](implementation_guide/02_event_hubs_setup.md)
-3. [Stream Analytics](implementation_guide/03_stream_analytics.md)
-4. [Cosmos DB](implementation_guide/04_cosmos_db.md)
-5. [Azure Functions](implementation_guide/05_azure_functions.md)
-6. [Cold Path Analytics](implementation_guide/06_cold_path_analytics.md)
-7. [Monitoring & Alerts](implementation_guide/07_monitoring_alerts.md)
-8. [Dashboard & Reporting](implementation_guide/08_dashboard_reporting.md)
+ 
+---
+ 
+## ✨ Key Features
+ 
+- **Spark Structured Streaming** with 30-second micro-batch trigger intervals
+- **Windowed Aggregations** — 5-min and 1-hour tumbling windows for device KPIs
+- **Exactly-once semantics** via Delta Lake sink + ADLS checkpointing
+- **IoT Simulator** — generates realistic sensor events for local/dev testing
+- **FastAPI Alert Service** — fires notifications on threshold breaches
+---
+ 
+## 🧠 Design Decisions
+ 
+**Why Spark Structured Streaming over Azure Stream Analytics?**
+Stream Analytics has no Python UDFs, no Delta Lake sink, and no reuse of existing PySpark logic. Databricks gives a unified compute layer for both batch and streaming.
+ 
+**Why 30-second micro-batches?**
+Business requirement was alerts within 60 seconds. 30s batches give headroom while keeping costs lower than true millisecond streaming.
+ 
+---
+ 
+## 📖 Related Reading
+ 
+- [PySpark Performance Tuning: Practical Lessons](https://medium.com/@agrimk16/pyspark-performance-tuning-practical-lessons-for-data-engineers-602a402b614c)
+- [Mastering Delta Lake Performance](https://medium.com/@agrimk16/mastering-delta-lake-performance-z-ordering-vs-liquid-clustering-in-2025-d59023b9c9be)
+---
+ 
+## 🔗 More Projects
+ 
+| Repo | Description |
+|---|---|
+| [ecommerce-data-lakehouse-azure](https://github.com/agrimk16/ecommerce-data-lakehouse-azure) | Medallion lakehouse with ADF + Databricks |
+| [retail-dbt-pipeline-azure](https://github.com/agrimk16/retail-dbt-pipeline-azure) | ELT with dbt on Databricks |
+| [Portfolio Index](https://github.com/agrimk16/azure-data-engineering-portfolio) | All projects overview |
+ 
+---
+ 
+**Agrim Kumar** · [LinkedIn](https://linkedin.com/in/agrimk) · [Medium](https://medium.com/@agrimk16)

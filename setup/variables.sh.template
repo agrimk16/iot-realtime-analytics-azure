@@ -1,0 +1,34 @@
+# ============================================================
+# Variables Template — IoT Real-Time Fleet Analytics
+# ============================================================
+# Copy this file to variables.sh and fill in your values:
+#   cp variables.sh.template variables.sh
+# ============================================================
+
+# Azure Subscription
+export SUBSCRIPTION_ID="<your-subscription-id>"
+export LOCATION="eastus"
+
+# Resource naming (change suffix to make names unique)
+export SUFFIX="iotfleet01"
+export RESOURCE_GROUP="rg-iot-fleet-analytics"
+export STORAGE_ACCOUNT="stiotfleet${SUFFIX}"
+export KEYVAULT_NAME="kv-iot-fleet-${SUFFIX}"
+
+# Event Hubs
+export EVENTHUB_NAMESPACE="evhns-iot-fleet-${SUFFIX}"
+export EVENTHUB_NAME="evh-vehicle-telemetry"
+
+# Stream Analytics
+export ASA_JOB_NAME="asa-iot-fleet-${SUFFIX}"
+
+# Cosmos DB
+export COSMOS_ACCOUNT="cosmos-iot-fleet-${SUFFIX}"
+
+# Azure Functions
+export FUNCTION_APP_NAME="func-iot-fleet-${SUFFIX}"
+export FUNCTION_STORAGE="stfunciot${SUFFIX}"
+
+# Tags
+export TAG_ENVIRONMENT="learning"
+export TAG_PROJECT="iot-fleet-analytics"

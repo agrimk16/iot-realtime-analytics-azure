@@ -1,0 +1,5 @@
+routeId,routeName,startCity,endCity,distanceKm,estimatedHours
+RT-NYC-BOS-01,Northeast Express,New York,Boston,350,4.5
+RT-NYC-PHI-01,Mid-Atlantic Route,New York,Philadelphia,150,2.0
+RT-CHI-DET-01,Great Lakes Run,Chicago,Detroit,450,5.0
+RT-LAX-SFO-01,Pacific Coast,Los Angeles,San Francisco,615,6.5

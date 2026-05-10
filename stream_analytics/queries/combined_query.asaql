@@ -1,0 +1,83 @@
+-- ============================================================
+-- Combined Stream Analytics Query — IoT Fleet Analytics
+-- ============================================================
+-- Copy this entire query into the Stream Analytics query editor.
+-- It runs 3 outputs simultaneously from the same input stream.
+-- ============================================================
+
+-- ----- Output 1: Vehicle Current State (Cosmos DB) -----
+-- Updates each vehicle's latest known position and status
+SELECT
+    vehicleId,
+    MAX(timestamp) AS lastReportTime,
+    LAST(latitude)       OVER (PARTITION BY vehicleId LIMIT DURATION(minute, 5)) AS latitude,
+    LAST(longitude)      OVER (PARTITION BY vehicleId LIMIT DURATION(minute, 5)) AS longitude,
+    LAST(speed_kmh)      OVER (PARTITION BY vehicleId LIMIT DURATION(minute, 5)) AS currentSpeed,
+    LAST(fuel_level_pct) OVER (PARTITION BY vehicleId LIMIT DURATION(minute, 5)) AS fuelLevel,
+    LAST(engine_temp_c)  OVER (PARTITION BY vehicleId LIMIT DURATION(minute, 5)) AS engineTemp,
+    LAST(driver_id)      OVER (PARTITION BY vehicleId LIMIT DURATION(minute, 5)) AS driverId,
+    LAST(route_id)       OVER (PARTITION BY vehicleId LIMIT DURATION(minute, 5)) AS routeId,
+    'active' AS status,
+    System.Timestamp() AS processedAt
+INTO [cosmos-vehicle-state]
+FROM [vehicle-telemetry]
+GROUP BY vehicleId, SlidingWindow(minute, 5)
+
+-- ----- Output 2: Speed Alerts (Cosmos DB) -----
+-- Generate alert when vehicle exceeds 120 km/h
+SELECT
+    CONCAT('ALR-', FORMAT(System.Timestamp(), 'yyyyMMddHHmmss'), '-', vehicleId) AS id,
+    vehicleId,
+    'SPEED_VIOLATION' AS alertType,
+    CASE
+        WHEN speed_kmh > 150 THEN 'CRITICAL'
+        WHEN speed_kmh > 130 THEN 'HIGH'
+        ELSE 'MEDIUM'
+    END AS severity,
+    timestamp,
+    speed_kmh,
+    120 AS speedLimit,
+    latitude,
+    longitude,
+    driver_id AS driverId,
+    route_id AS routeId,
+    System.Timestamp() AS processedAt
+INTO [cosmos-speed-alerts]
+FROM [vehicle-telemetry]
+WHERE speed_kmh > 120
+
+-- ----- Output 3: Engine Overheat Alerts -----
+SELECT
+    CONCAT('ALR-TEMP-', FORMAT(System.Timestamp(), 'yyyyMMddHHmmss'), '-', vehicleId) AS id,
+    vehicleId,
+    'ENGINE_OVERHEAT' AS alertType,
+    CASE
+        WHEN engine_temp_c > 120 THEN 'CRITICAL'
+        WHEN engine_temp_c > 105 THEN 'HIGH'
+        ELSE 'MEDIUM'
+    END AS severity,
+    timestamp,
+    engine_temp_c AS engineTemp,
+    100 AS tempThreshold,
+    latitude,
+    longitude,
+    driver_id AS driverId,
+    System.Timestamp() AS processedAt
+INTO [cosmos-speed-alerts]
+FROM [vehicle-telemetry]
+WHERE engine_temp_c > 100
+
+-- ----- Output 4: Fleet Aggregations (1-minute tumbling window) -----
+-- For real-time dashboard: fleet-wide KPIs every minute
+SELECT
+    System.Timestamp() AS windowEnd,
+    COUNT(*) AS totalEvents,
+    COUNT(DISTINCT vehicleId) AS activeVehicles,
+    AVG(speed_kmh) AS avgFleetSpeed,
+    MAX(speed_kmh) AS maxFleetSpeed,
+    AVG(fuel_level_pct) AS avgFuelLevel,
+    SUM(CASE WHEN speed_kmh > 120 THEN 1 ELSE 0 END) AS speedingCount,
+    SUM(CASE WHEN engine_temp_c > 100 THEN 1 ELSE 0 END) AS overheatCount
+INTO [pbi-fleet-dashboard]
+FROM [vehicle-telemetry]
+GROUP BY TumblingWindow(minute, 1)

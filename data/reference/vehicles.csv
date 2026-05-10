@@ -1,0 +1,11 @@
+vehicleId,vehicleName,vehicleType,maxSpeedKmh,fuelCapacityL,homeDepot,yearManufactured
+VH-001,Alpha Hauler,Truck,130,200,New York,2022
+VH-002,Beta Runner,Van,150,80,Chicago,2023
+VH-003,Gamma Express,Sedan,180,60,Los Angeles,2021
+VH-004,Delta Mover,Truck,130,200,Philadelphia,2022
+VH-005,Epsilon Swift,SUV,170,75,Boston,2023
+VH-006,Zeta Cargo,Truck,130,200,Detroit,2021
+VH-007,Eta Cruiser,Sedan,180,60,San Francisco,2022
+VH-008,Theta Hauler,Van,150,80,New York,2023
+VH-009,Iota Runner,SUV,170,75,Chicago,2022
+VH-010,Kappa Express,Truck,130,200,Los Angeles,2021
